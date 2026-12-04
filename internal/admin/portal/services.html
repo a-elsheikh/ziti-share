@@ -1,0 +1,5 @@
+{{if .Services}}<table class="list"><thead><tr><th>service</th><th>default target</th><th>shared as</th><th></th></tr></thead><tbody>
+{{range .Services}}{{$use := index $.Usage .ID}}<tr><td><strong>{{.Name}}</strong></td><td><code>{{.UpstreamHost}}:{{.UpstreamPort}}</code></td>
+<td>{{if $use.HTTP}}{{$use.HTTP}} HTTP{{end}}{{if and $use.HTTP $use.SSH}} · {{end}}{{if $use.SSH}}{{$use.SSH}} SSH{{end}}{{if not (or $use.HTTP $use.SSH)}}<span class="to">not shared</span>{{end}}</td>
+<td><div class="row"><a class="btn ghost" href="/?service={{.ID}}">share over HTTP</a><a class="btn ghost" href="/ssh?service={{.ID}}">add SSH alias</a></div></td></tr>
+{{end}}</tbody></table>{{end}}

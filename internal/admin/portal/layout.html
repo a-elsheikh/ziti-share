@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>{{.Title}} · ziti/share</title><link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script></head>
+<body><div class="shell">
+<header class="side"><a class="brand" href="/">ziti<span>/</span>share<i class="cursor" aria-hidden="true"></i></a>
+<nav aria-label="Portal">
+<a href="/"{{if eq .Page "shares"}} aria-current="page"{{end}}>HTTP shares <b{{if .SharesFailing}} class="alert" title="{{.SharesFailing}} need attention"{{end}}>{{len .Shares}}</b></a>
+<a href="/ssh"{{if eq .Page "ssh"}} aria-current="page"{{end}}>SSH aliases <b{{if .AliasesFailing}} class="alert" title="{{.AliasesFailing}} need attention"{{end}}>{{len .Aliases}}</b></a>
+<a href="/services"{{if eq .Page "services"}} aria-current="page"{{end}}>Services</a>
+<a href="/settings"{{if eq .Page "settings"}} aria-current="page"{{end}}>Settings</a></nav>
+<dl class="meta"><dt>domain</dt><dd>{{.Domain}}</dd><dt>controller</dt><dd>{{.Controller.Version}}</dd></dl>
+<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="ghost">log out</button></form></header>
+<main><div class="sec"><h1>{{.Title}}</h1><p class="hint">{{.Hint}}</p></div>
+{{if .Error}}<div class="msg err" role="alert"><b>error</b>{{.Error}}</div>{{end}}
+{{if .Notice}}<div class="msg ok" role="status"><b>{{.Notice}}</b></div>{{end}}
+{{if .NoServices}}<div class="msg warn" role="status"><b>no shareable services</b><p>No OpenZiti service has the role attribute <code>{{.Roles}}</code>. Add it to a service, or choose other roles in <a href="/settings">Settings</a>.</p></div>{{end}}
+{{if eq .Page "shares"}}{{template "shares.html" .}}{{else if eq .Page "ssh"}}{{template "ssh.html" .}}{{else if eq .Page "services"}}{{template "services.html" .}}{{else}}{{template "settings.html" .}}{{end}}
+</main></div></body></html>

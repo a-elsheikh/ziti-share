@@ -1,0 +1,28 @@
+{{with .Created}}<div class="msg ok" role="status"><b>link created · {{.ServiceName}}</b>
+<div class="copy"><code>{{.URL}}</code><button type="button" class="ghost" data-copy>copy</button><a class="btn ghost" href="{{.URL}}" target="_blank" rel="noreferrer">open ↗</a></div>
+{{if .Exclusive}}<p>Exclusive: the first browser to claim this link keeps it. Send it to the recipient instead of claiming it yourself.</p>{{end}}</div>{{end}}
+<details class="new" id="new"{{if or .Selected (not .Shares)}} open{{end}}><summary>new HTTP share</summary>
+<form id="new-link" method="post" action="/shares" data-max-ttl="{{.MaxTTLSeconds}}"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="grid"><label class="f c2"><span>service</span><select name="serviceId" required><option value="">select service</option>{{range .Services}}<option value="{{.ID}}" data-host="{{.UpstreamHost}}" data-port="{{.UpstreamPort}}" data-scheme="{{.UpstreamScheme}}"{{if eq .ID $.Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label class="f"><span>protocol</span><select name="upstreamScheme"><option value="https">HTTPS</option><option value="http">HTTP</option></select></label>
+<label class="f"><span>expires after <small>max {{.MaxTTL}}</small></span><input name="ttl" value="{{.DefaultTTL}}" required list="ttl-presets" autocomplete="off" spellcheck="false"></label>
+<label class="f c3"><span>description <small>optional</small></span><input name="description" maxlength="500" placeholder="who or what this link is for"></label>
+<label class="check"><input type="checkbox" name="noExpiry" value="true"><span>no expiry</span></label></div>
+<datalist id="ttl-presets"><option value="15m"><option value="1h"><option value="8h"><option value="24h"></datalist>
+<div class="form-drawers"><details class="drawer"><summary>who can open it</summary><div>
+<label class="check"><input type="checkbox" name="exclusive" value="true"><span>exclusive browser <small>· the first browser to claim the link keeps it</small></span></label>
+<label class="f"><span>custom hostnames <small>optional · one per line · need DNS and TLS on your proxy</small></span><textarea name="aliases" rows="2" spellcheck="false" placeholder="app.example.com&#10;*.app.example.com"></textarea></label></div></details>
+<details class="drawer"><summary>upstream target</summary><div><p class="hint">Filled in from the service. Change it only if the application listens elsewhere.</p>
+<div class="grid"><label class="f c3"><span>host</span><input name="upstreamHost" spellcheck="false" autocapitalize="off"></label>
+<label class="f"><span>port</span><input name="upstreamPort" type="number" min="1" max="65535"></label></div></div></details></div>
+<div class="actions"><button class="primary">create link</button></div></form></details>
+{{range .Shares}}<article class="item {{if eq .State "active"}}ok{{else if eq .State "creating"}}wait{{else}}err{{end}}"{{if eq .State "creating"}} data-pending{{end}}>
+<div class="head"><span class="badge">{{if eq .State "active"}}live{{else if eq .State "creating"}}restoring{{else}}Needs attention{{end}}</span><strong class="name">{{or .Description .ServiceName}}</strong>{{if .Description}}<span class="to">{{.ServiceName}}</span>{{end}}{{if .Exclusive}}<span class="tag{{if .Claimed}} hot{{end}}">exclusive · {{if .Claimed}}claimed{{else}}unclaimed{{end}}</span>{{end}}
+<span class="ttl">{{if .NoExpiry}}no expiry{{else}}<time{{with .ExpiresAt}} data-expires="{{.UTC.Format "2006-01-02T15:04:05Z"}}"{{end}}>{{.RemainingTTL}}</time> left{{end}}</span></div>
+<div class="copy"><code>{{.URL}}</code><button type="button" class="ghost" data-copy>copy</button>{{if eq .State "active"}}<a class="btn ghost" href="{{.URL}}" target="_blank" rel="noreferrer">open ↗</a>{{end}}</div>
+{{if eq .State "creating"}}<p class="note">restoring… <a href="/">refresh</a></p>{{else if .RestoreError}}<p class="detail">{{.RestoreError}}</p>{{end}}
+<div class="foot"><dl class="kv"><dt>upstream</dt><dd>{{.UpstreamScheme}}://{{.UpstreamHost}}:{{.UpstreamPort}}</dd>
+<dt>expires</dt><dd>{{if .NoExpiry}}Never · restored after a restart{{else}}{{with .ExpiresAt}}<time datetime="{{.UTC.Format "2006-01-02T15:04:05Z"}}" data-local>{{.UTC.Format "2006-01-02 15:04 UTC"}}</time>{{end}}{{end}}</dd>
+{{if .Aliases}}<dt>hostnames</dt><dd>{{range .Aliases}}<code class="chip">{{.}}</code>{{end}}</dd>{{end}}</dl>
+<div class="row">{{if and (ne .State "active") (ne .State "creating")}}<form method="post" action="/shares/{{.ID}}/retry"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button>Retry</button></form>{{end}}<form method="post" action="/shares/{{.ID}}/revoke"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="danger" data-confirm="Revoke this {{.ServiceName}} share? Its link stops working immediately.">revoke</button></form></div></div></article>
+{{else}}<p class="empty">no active HTTP shares</p>{{end}}

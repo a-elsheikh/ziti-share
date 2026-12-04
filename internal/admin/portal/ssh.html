@@ -1,0 +1,31 @@
+<details class="new" id="new"{{if or .Selected (not .Aliases)}} open{{end}}><summary>new SSH alias</summary>
+<form id="new-alias" method="post" action="/aliases" data-domain="{{.Domain}}" data-port-sync><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="action" value="create">
+<div class="grid"><label class="f"><span>local SSH name</span><input name="name" required maxlength="32" pattern="[a-z]([a-z0-9\-]{0,30}[a-z0-9])?" placeholder="build" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+<label class="f c2"><span>service</span><select name="serviceId" required><option value="">select service</option>{{range .Services}}<option value="{{.ID}}"{{if not .Destination.ForwardPort}} data-fixed-port="{{.Destination.Port}}"{{end}}{{if eq .ID $.Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label class="f"><span>target port</span><input name="port" type="number" min="1" max="65535" value="22" required></label>
+<label class="f c4"><span>public hostname <small>optional · defaults to the local name under {{.Domain}}</small></span><input name="publicHost" maxlength="254" placeholder="ssh.example.net" autocomplete="off" spellcheck="false" autocapitalize="off"></label></div>
+<p class="hint">A custom hostname needs DNS, TLS and WebSocket forwarding on your reverse proxy, with Host preserved.</p>
+<div class="actions"><button class="primary">save alias</button><output aria-live="polite"></output></div></form></details>
+{{range .Aliases}}{{$a := .}}<article class="item {{if eq .Status "Ready"}}ok{{else if eq .Status "Waiting"}}wait{{else if eq .Status "Disabled"}}off{{else}}err{{end}}" data-alias="{{.Name}}"{{if eq .Status "Waiting"}} data-pending{{end}}>
+<div class="head"><span class="badge">{{.Status}}</span><strong class="name">{{.Name}}</strong><span class="to">{{if .ServiceName}}{{.ServiceName}}{{else}}{{.ServiceID}}{{end}}:{{.Port}}</span>
+{{if eq .Status "Needs attention"}}<form method="post" action="/aliases"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}"><button name="action" value="retry">Retry</button></form>{{end}}</div>
+{{if .Detail}}<p class="detail">{{.Detail}}</p>{{end}}{{if eq .Status "Waiting"}}<p class="note">provisioning… <a href="/ssh">refresh</a></p>{{end}}
+<div class="drawers"><details class="drawer"><summary>connection details</summary><div>
+<p>Install <code>websocat</code> v1 on the client, then add this to <code>~/.ssh/config</code>:</p>
+<div class="copy block"><pre>Host {{.Name}}
+    HostName {{.Host}}
+    StrictHostKeyChecking yes
+    ServerAliveInterval 30
+    ProxyCommand websocat --binary --no-line wss://{{.Host}}/ssh</pre><button type="button" class="ghost" data-copy>copy</button></div>
+<p>Pin the backend’s public host key in <code>~/.ssh/known_hosts</code> as <code>{{.Host}} &lt;key-type&gt; &lt;base64-key&gt;</code>, taken from the server over a trusted channel. Then connect with <code>ssh user@{{.Name}}</code> using your backend SSH account.</p></div></details>
+<details class="drawer"><summary>manage</summary><div>
+<p class="hint warn">Changing the hostname or target disconnects active SSH sessions. After a hostname change, copy the new connection details and pin the backend key under the new hostname.</p>
+{{$found := false}}{{range $.Services}}{{if eq .ID $a.ServiceID}}{{$found = true}}{{end}}{{end}}
+<form class="grid" method="post" action="/aliases" data-port-sync><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+<label class="f c2"><span>public hostname <small>optional</small></span><input name="publicHost" maxlength="254" value="{{.PublicHost}}" placeholder="{{.Name}}.{{$.Domain}}" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+<label class="f c2"><span>target service</span><select name="serviceId" required>{{if not $found}}<option value="{{.ServiceID}}" selected>{{if .ServiceName}}{{.ServiceName}}{{else}}{{.ServiceID}}{{end}} (unavailable)</option>{{end}}{{range $.Services}}<option value="{{.ID}}"{{if eq .ID $a.ServiceID}} selected{{end}}{{if not .Destination.ForwardPort}} data-fixed-port="{{.Destination.Port}}"{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label class="f"><span>port</span><input type="number" name="port" value="{{.Port}}" min="1" max="65535" required></label>
+<button name="action" value="edit" data-confirm="Save changes for {{.Name}}? Active SSH sessions will disconnect.">save changes</button></form>
+<form class="row" method="post" action="/aliases"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+{{if .Enabled}}<button class="ghost" name="action" value="disable" data-confirm="Disable {{.Name}}? Active SSH sessions will disconnect.">disable</button>{{else}}<button name="action" value="enable">enable</button>{{end}}<button class="danger" name="action" value="delete" data-confirm="Delete alias {{.Name}}? Active SSH sessions will disconnect.">delete</button></form></div></details></div></article>
+{{else}}<p class="empty">no saved aliases yet</p>{{end}}

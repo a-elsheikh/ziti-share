@@ -1,0 +1,5 @@
+<form method="post" action="/settings"><input type="hidden" name="csrf" value="{{.CSRF}}">
+{{range .Settings}}<label class="setting"><span><b>{{.Label}}</b><small>{{.Help}}{{if .Locked}} Set by <code>{{.Env}}</code>.{{end}}</small></span><input name="{{.Key}}" value="{{.Value}}"{{if .Locked}} disabled{{end}} required autocomplete="off" spellcheck="false"></label>
+{{end}}<div class="actions"><button class="primary">save settings</button></div></form>
+<h2>Gateway</h2>
+<dl class="kv">{{range .Facts}}<dt>{{index . 0}}</dt><dd>{{index . 1}}</dd>{{end}}</dl>

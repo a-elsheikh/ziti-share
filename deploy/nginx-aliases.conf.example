@@ -1,0 +1,51 @@
+# Add inside the http {} block alongside nginx.conf.example. Configure matching
+# DNS and certificates separately, and register these aliases in ziti-share.
+# Do not broaden the existing capability-host validation to accept arbitrary hosts.
+map $host $ziti_share_alias_valid {
+    hostnames;
+    default 0;
+    bob.example.com 1;
+    *.bob.example.com 1;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name bob.example.com *.bob.example.com;
+    access_log off;
+    error_log /var/log/nginx/error.log crit;
+    if ($ziti_share_alias_valid = 0) {
+        return 444;
+    }
+    return 308 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name bob.example.com *.bob.example.com;
+    # This certificate must include bob.example.com and *.bob.example.com.
+    # Deeper names need additional certificates despite wildcard host matching.
+    ssl_certificate /etc/nginx/tls/bob.example.com.fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/bob.example.com.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    access_log off;
+    error_log /var/log/nginx/error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    if ($ziti_share_alias_valid = 0) {
+        return 444;
+    }
+    client_max_body_size 10g;
+    client_body_timeout 30s;
+    client_header_timeout 10s;
+    keepalive_timeout 65s;
+    limit_conn ziti_clients 32;
+
+    location / {
+        # Docker deployment; use the actual listener for standalone deployments.
+        proxy_pass http://share-gateway:8443;
+        include /etc/nginx/ziti-share-proxy.inc;
+    }
+}
