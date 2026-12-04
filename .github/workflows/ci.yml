@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+      - run: go test ./...
+      - run: go test -race ./...
+      - run: go vet ./...
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
+      - run: govulncheck ./...
+      - name: Validate Nginx reference configuration
+        run: |
+          mkdir -p "${RUNNER_TEMP}/nginx-tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -subj "/CN=share.example.com" -keyout "${RUNNER_TEMP}/nginx-tls/share.example.com.key" -out "${RUNNER_TEMP}/nginx-tls/share.example.com.fullchain.pem" -days 1
+          docker run --rm -v "${PWD}/deploy/nginx.conf.example:/etc/nginx/nginx.conf:ro" -v "${PWD}/deploy/nginx-ziti-share-proxy.inc:/etc/nginx/ziti-share-proxy.inc:ro" -v "${RUNNER_TEMP}/nginx-tls:/etc/nginx/tls:ro" nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de nginx -t
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build image with SBOM and provenance
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          push: false
+          tags: ziti-share:test
+          sbom: true
+          provenance: mode=max
+          outputs: type=oci,dest=${{ runner.temp }}/ziti-share.tar
+      - name: Upload image, SBOM, and provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ziti-share-oci
+          path: ${{ runner.temp }}/ziti-share.tar
+
+  openziti:
+    name: OpenZiti ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.6.12", "1.6.23", "2.0.9"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+      - name: Start controller and router
+        run: |
+          docker run -d --network host openziti/ziti-cli:${{ matrix.version }} edge quickstart --ctrl-address localhost --router-address localhost --password admin
+          curl -fsk -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors --json '{"username":"admin","password":"admin"}' "https://localhost:1280/edge/management/v1/authenticate?method=password"
+      - name: Create and dial a share
+        run: go test ./internal/ziti -run TestLiveController -count=1 -v
+        env:
+          ZITI_TEST_CONTROLLER: https://localhost:1280
+          ZITI_TEST_USERNAME: admin
+          ZITI_TEST_PASSWORD: admin

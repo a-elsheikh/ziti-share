@@ -1,0 +1,13 @@
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header X-Ziti-Share-Client-IP $remote_addr;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection $connection_upgrade;
+proxy_set_header X-Forwarded-For "";
+proxy_set_header X-Real-IP "";
+proxy_set_header Forwarded "";
+proxy_request_buffering off;
+proxy_buffering off;
+proxy_connect_timeout 10s;
+proxy_send_timeout 30s;
+proxy_read_timeout 1h;

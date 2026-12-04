@@ -1,0 +1,42 @@
+services:
+  share-gateway:
+    build: .
+    container_name: share-gateway
+    restart: unless-stopped
+    # Copy .env.example to .env. Any variable from the README works there.
+    env_file: .env
+    networks:
+      - backend
+    read_only: true
+    volumes:
+      - aliases:/var/lib/ziti-share
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 2.0
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "/share-gateway", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+# Shared with your TLS reverse proxy, which reaches share-gateway:8443 here.
+networks:
+  backend:
+    external: true
+    name: ${ZITI_SHARE_NETWORK:-ziti_share_backend}
+
+volumes:
+  aliases:

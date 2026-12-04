@@ -1,0 +1,72 @@
+worker_processes auto;
+pid /run/nginx.pid;
+
+events {
+    worker_connections 2048;
+}
+
+http {
+    limit_req_zone $binary_remote_addr zone=ziti_login:10m rate=5r/m;
+    limit_conn_zone $binary_remote_addr zone=ziti_clients:10m;
+
+    map $host $ziti_share_host_valid {
+        default 0;
+        share.example.com 1;
+        "~^[a-z2-7]{52}\.share\.example\.com$" 1;
+        "~^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?\.share\.example\.com$" 1;
+    }
+
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        "" close;
+    }
+
+    server {
+        listen 80;
+        listen [::]:80;
+        server_name share.example.com *.share.example.com;
+        access_log off;
+        error_log /var/log/nginx/error.log crit;
+        if ($ziti_share_host_valid = 0) {
+            return 444;
+        }
+        return 308 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl;
+        listen [::]:443 ssl;
+        server_name share.example.com *.share.example.com;
+
+        ssl_certificate /etc/nginx/tls/share.example.com.fullchain.pem;
+        ssl_certificate_key /etc/nginx/tls/share.example.com.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_session_tickets off;
+
+        access_log off;
+        error_log /var/log/nginx/error.log crit;
+        server_tokens off;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+
+        if ($ziti_share_host_valid = 0) {
+            return 444;
+        }
+
+        client_max_body_size 10g;
+        client_body_timeout 30s;
+        client_header_timeout 10s;
+        keepalive_timeout 65s;
+        limit_conn ziti_clients 32;
+
+        location = /login {
+            limit_req zone=ziti_login burst=2 nodelay;
+            proxy_pass http://127.0.0.1:8443;
+            include /etc/nginx/ziti-share-proxy.inc;
+        }
+
+        location / {
+            proxy_pass http://127.0.0.1:8443;
+            include /etc/nginx/ziti-share-proxy.inc;
+        }
+    }
+}
