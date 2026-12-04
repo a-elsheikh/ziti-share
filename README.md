@@ -209,3 +209,7 @@ ZITI_TEST_CONTROLLER=https://localhost:1280 ZITI_TEST_USERNAME=admin ZITI_TEST_P
 ## License
 
 [Apache License 2.0](LICENSE)
+
+## AI disclosure
+
+ziti-share was built agentically: AI coding agents, using a mix of models, worked on its code, tests and documentation. The software itself doesn't use AI or send data to any AI service.
