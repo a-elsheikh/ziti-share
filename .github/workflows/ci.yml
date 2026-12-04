@@ -29,7 +29,7 @@ jobs:
           docker run --rm -v "${PWD}/deploy/nginx.conf.example:/etc/nginx/nginx.conf:ro" -v "${PWD}/deploy/nginx-ziti-share-proxy.inc:/etc/nginx/ziti-share-proxy.inc:ro" -v "${RUNNER_TEMP}/nginx-tls:/etc/nginx/tls:ro" nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de nginx -t
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build image with SBOM and provenance
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
